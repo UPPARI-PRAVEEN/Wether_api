@@ -70,7 +70,7 @@ def home(request):
             wind_unit = "m/s"
         
         # Get city image
-        image_url = GoogleImageAPI.get_city_image(city)
+        image_url = GoogleImageAPI.get_city_image(city) or ''
         
         # Get UV Index
         uv_data = WeatherAPI.get_uv_index(lat, lon)

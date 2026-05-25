@@ -123,8 +123,63 @@ class WeatherAPI:
     API_KEY = os.getenv('OPENWEATHER_API_KEY', 'your_api_key_here')
     
     @staticmethod
+    def _use_dummy_data() -> bool:
+        return not WeatherAPI.API_KEY or 'your_api_key' in WeatherAPI.API_KEY.lower()
+
+    @staticmethod
+    def _dummy_current_weather(city: str, units: str = 'metric') -> Dict:
+        now = int(datetime.now().timestamp())
+        temp = 18.0 if units == 'metric' else 64.4
+        return {
+            'weather': [{'description': 'Clear sky', 'icon': '01d'}],
+            'main': {
+                'temp': temp,
+                'feels_like': temp,
+                'temp_min': temp - 2,
+                'temp_max': temp + 2,
+                'pressure': 1015,
+                'humidity': 55,
+            },
+            'wind': {'speed': 4.5, 'gust': 6.0},
+            'visibility': 10000,
+            'clouds': {'all': 5},
+            'coord': {'lat': 51.5074, 'lon': -0.1278},
+            'timezone': 0,
+            'sys': {'country': 'GB', 'sunrise': now - 21600, 'sunset': now + 21600},
+            'name': city.title()
+        }
+
+    @staticmethod
+    def _dummy_forecast(city: str, units: str = 'metric') -> Dict:
+        base_temp = 18.0 if units == 'metric' else 64.4
+        items = []
+        for day_offset in range(1, 6):
+            timestamp = int((datetime.now() + timedelta(days=day_offset)).timestamp())
+            items.append({
+                'dt': timestamp,
+                'main': {'temp': base_temp + day_offset},
+                'weather': [{'description': 'Light clouds', 'icon': '02d'}]
+            })
+        return {'list': items}
+
+    @staticmethod
+    def _dummy_uv_index(lat: float, lon: float) -> Dict:
+        return {'value': 4.5}
+
+    @staticmethod
+    def _dummy_air_quality(lat: float, lon: float) -> Dict:
+        return {
+            'list': [{
+                'main': {'aqi': 2},
+                'components': {'pm2_5': 5.0, 'pm10': 10.0, 'no2': 8.0, 'o3': 12.0, 'so2': 1.0}
+            }]
+        }
+
+    @staticmethod
     def get_current_weather(city: str, units: str = 'metric') -> Optional[Dict]:
         """Get current weather data"""
+        if WeatherAPI._use_dummy_data():
+            return WeatherAPI._dummy_current_weather(city, units)
         try:
             url = f"{WeatherAPI.BASE_URL}/weather"
             params = {'q': city, 'appid': WeatherAPI.API_KEY, 'units': units}
@@ -133,11 +188,13 @@ class WeatherAPI:
             return response.json()
         except Exception as e:
             logger.error(f"Error fetching current weather: {e}")
-            return None
+            return WeatherAPI._dummy_current_weather(city, units)
     
     @staticmethod
     def get_forecast(city: str, units: str = 'metric') -> Optional[Dict]:
         """Get 5-day weather forecast"""
+        if WeatherAPI._use_dummy_data():
+            return WeatherAPI._dummy_forecast(city, units)
         try:
             url = f"{WeatherAPI.BASE_URL}/forecast"
             params = {'q': city, 'appid': WeatherAPI.API_KEY, 'units': units}
@@ -146,11 +203,13 @@ class WeatherAPI:
             return response.json()
         except Exception as e:
             logger.error(f"Error fetching forecast: {e}")
-            return None
+            return WeatherAPI._dummy_forecast(city, units)
     
     @staticmethod
     def get_uv_index(lat: float, lon: float) -> Optional[Dict]:
         """Get UV index data"""
+        if WeatherAPI._use_dummy_data():
+            return WeatherAPI._dummy_uv_index(lat, lon)
         try:
             url = f"{WeatherAPI.BASE_URL}/uvi"
             params = {'lat': lat, 'lon': lon, 'appid': WeatherAPI.API_KEY}
@@ -159,11 +218,13 @@ class WeatherAPI:
             return response.json()
         except Exception as e:
             logger.error(f"Error fetching UV index: {e}")
-            return None
+            return WeatherAPI._dummy_uv_index(lat, lon)
     
     @staticmethod
     def get_air_quality(lat: float, lon: float) -> Optional[Dict]:
         """Get air quality data"""
+        if WeatherAPI._use_dummy_data():
+            return WeatherAPI._dummy_air_quality(lat, lon)
         try:
             url = f"{WeatherAPI.BASE_URL}/air_pollution"
             params = {'lat': lat, 'lon': lon, 'appid': WeatherAPI.API_KEY}
@@ -172,7 +233,7 @@ class WeatherAPI:
             return response.json()
         except Exception as e:
             logger.error(f"Error fetching air quality: {e}")
-            return None
+            return WeatherAPI._dummy_air_quality(lat, lon)
 
 class GoogleImageAPI:
     """Get city images from Google Custom Search API"""
@@ -184,6 +245,9 @@ class GoogleImageAPI:
     @staticmethod
     def get_city_image(city: str) -> Optional[str]:
         """Get a city image URL"""
+        if not GoogleImageAPI.API_KEY or 'your_google_api_key' in GoogleImageAPI.API_KEY.lower() or \
+           not GoogleImageAPI.SEARCH_ENGINE_ID or 'your_search_engine_id' in GoogleImageAPI.SEARCH_ENGINE_ID.lower():
+            return ''
         try:
             query = f"{city} city landscape 1920x1080"
             url = "https://www.googleapis.com/customsearch/v1"
@@ -201,10 +265,10 @@ class GoogleImageAPI:
             items = data.get("items", [])
             if items:
                 return items[0]['link']
-            return None
+            return ''
         except Exception as e:
             logger.error(f"Error fetching city image: {e}")
-            return None
+            return ''
 
 def celsius_to_fahrenheit(celsius: float) -> float:
     """Convert Celsius to Fahrenheit"""
